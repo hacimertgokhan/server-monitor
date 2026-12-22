@@ -4,6 +4,8 @@ import { bySeverity, detectIssues, issueText, recoveredText } from '@shared/issu
 import type { IssueLang } from '@shared/issues'
 import type { McpState, NewClientInput } from '@shared/mcp'
 import type { AppMode, AppState, LogRequest, McpResult, ServerInput, ServerStatus, Settings } from '@shared/types'
+import { ApprovalWindow } from './approval-window'
+import { Approvals } from './approvals'
 import { appIcon, trayIcon } from './icon'
 import { isAllowedLink } from './links'
 import { McpService } from './mcp-server'
@@ -48,6 +50,13 @@ const APP_ID = 'io.github.hacimertgokhan.servermonitor'
 // AppImages cannot ship a setuid chrome-sandbox, and Ubuntu 24.04+ blocks the user-namespace fallback: run without the
 // OS-level sandbox there. The renderer still runs with contextIsolation and only ever loads our own bundled files.
 if (isLinux && process.env['APPIMAGE']) app.commandLine.appendSwitch('no-sandbox')
+
+// Chromium only picks a keyring on desktops it recognises (GNOME, KDE, XFCE...); on others such as Hyprland or Sway it
+// silently uses basic_text and saving secrets fails. Ask for libsecret there; it still falls back if none is running.
+const desktop = (process.env['XDG_CURRENT_DESKTOP'] ?? '').toLowerCase()
+if (isLinux && !app.commandLine.hasSwitch('password-store') && !desktop.includes('kde')) {
+  app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
+}
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -229,10 +238,10 @@ function refreshTray(): void {
 }
 
 // ---------------------------------------------------------------- notifications
-function notify(title: string, body: string): void {
+function notify(title: string, body: string, onClick: () => void = showWindowMode): void {
   if (!Notification.isSupported()) return
   const n = new Notification({ title, body, icon: appIcon(128) })
-  n.on('click', () => showWindowMode())
+  n.on('click', onClick)
   n.show()
 }
 
@@ -261,7 +270,8 @@ function mcpState(): McpState {
     error: mcp.error,
     url: `http://127.0.0.1:${v.port}/mcp`,
     clients: v.clients,
-    policy: v.policy
+    policy: v.policy,
+    grants: approvals.grants()
   }
 }
 
@@ -273,33 +283,30 @@ async function applyMcp(): Promise<void> {
   pushMcp()
 }
 
-/** A native dialog (not the renderer) asks the user, so an agent can never approve its own command. */
-async function approveCommand(req: { clientName: string; serverName: string; command: string }): Promise<boolean> {
-  const tr = lang() === 'tr'
-  const abort = new AbortController()
-  const timer = setTimeout(() => abort.abort(), 120_000)
-  notify(tr ? 'Komut onayı bekleniyor' : 'Command approval needed', `${req.clientName} → ${req.serverName}`)
-  try {
-    const r = await dialog.showMessageBox({
-      type: 'warning',
-      title: tr ? 'Komut onayı' : 'Approve command',
-      message: tr
-        ? `"${req.clientName}" ajanı "${req.serverName}" sunucusunda bir komut çalıştırmak istiyor.`
-        : `Agent "${req.clientName}" wants to run a command on "${req.serverName}".`,
-      detail: req.command.length > 1500 ? `${req.command.slice(0, 1500)}…` : req.command,
-      buttons: [tr ? 'Reddet' : 'Deny', tr ? 'Bir kez izin ver' : 'Allow once'],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-      signal: abort.signal
-    })
-    return r.response === 1
-  } catch {
-    return false
-  } finally {
-    clearTimeout(timer)
+/** Questions agents are waiting for. They are answered in a separate window, so an agent can never approve itself. */
+const approvals = new Approvals({
+  onPending: (_all, added) => {
+    approvalWindow.sync()
+    if (!added) return
+    const tr = lang() === 'tr'
+    const title =
+      added.kind === 'access'
+        ? tr
+          ? 'Erişim izni isteniyor'
+          : 'Access requested'
+        : tr
+          ? 'Komut onayı bekleniyor'
+          : 'Command approval needed'
+    notify(title, `${added.clientName} → ${added.serverNames.join(', ')}`, () => approvalWindow.focus())
+  },
+  onGrants: () => pushMcp(),
+  onAlways: (rule) => {
+    const p = mcpStore.policy
+    if (!p.allow.includes(rule)) mcpStore.setPolicy({ ...p, allow: [...p.allow, rule] })
+    pushMcp()
   }
-}
+})
+const approvalWindow = new ApprovalWindow(() => approvals, lang)
 
 /** Runs an MCP management call and turns failures into a result the UI can show. */
 async function mcpCall(fn: () => { token?: string } | void | Promise<{ token?: string } | void>): Promise<McpResult> {
@@ -425,17 +432,20 @@ function registerIpc(): void {
   ipcMain.handle('mcp:agent:update', (_e, id: string, patch: Parameters<McpStore['updateClient']>[1]) =>
     mcpCall(() => {
       mcpStore.updateClient(String(id), patch ?? {})
+      approvals.forgetClient(String(id))
     })
   )
   ipcMain.handle('mcp:agent:rotate', (_e, id: string) =>
     mcpCall(() => {
       const { token } = mcpStore.rotateToken(String(id))
+      approvals.forgetClient(String(id))
       return { token }
     })
   )
   ipcMain.handle('mcp:agent:delete', (_e, id: string) =>
     mcpCall(() => {
       mcpStore.deleteClient(String(id))
+      approvals.forgetClient(String(id))
     })
   )
   ipcMain.handle('mcp:policy', (_e, policy: unknown) =>
@@ -443,6 +453,7 @@ function registerIpc(): void {
       mcpStore.setPolicy(policy)
     })
   )
+  ipcMain.handle('mcp:grant:revoke', (_e, id: unknown) => mcpCall(() => approvals.revoke(String(id))))
   ipcMain.handle('mcp:audit', (_e, limit: unknown) =>
     mcpStore.readAudit(typeof limit === 'number' ? Math.min(Math.max(limit, 1), 1000) : 200)
   )
@@ -512,7 +523,7 @@ app.whenReady().then(() => {
     thresholds: () => getSettings().thresholds,
     fetchLogs: (req) => monitor.logs(req),
     exec: (id, cmd, timeoutMs, maxBytes) => monitor.exec(id, cmd, timeoutMs, maxBytes),
-    approve: approveCommand,
+    approve: (req) => approvals.request(req),
     changed: pushMcp
   })
   terminals = new TerminalHub({
@@ -570,6 +581,7 @@ app.on('activate', () => showWindowMode())
 
 app.on('before-quit', () => {
   quitting = true
+  approvals.denyAll()
   globalShortcut.unregisterAll()
   monitor?.stopAll()
   terminals?.closeAll()

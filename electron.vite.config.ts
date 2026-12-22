@@ -13,10 +13,16 @@ export default defineConfig({
     resolve: { alias: { '@shared': resolve('src/shared') } }
   },
   preload: {
-    resolve: { alias: { '@shared': resolve('src/shared') } }
+    resolve: { alias: { '@shared': resolve('src/shared') } },
+    build: {
+      rollupOptions: { input: { index: resolve('src/preload/index.ts'), approval: resolve('src/preload/approval.ts') } }
+    }
   },
   renderer: {
     root: 'src/renderer',
+    build: {
+      rollupOptions: { input: { index: resolve('src/renderer/index.html'), approval: resolve('src/renderer/approval.html') } }
+    },
     resolve: { alias },
     plugins: [
       react(),

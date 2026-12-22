@@ -39,6 +39,9 @@ for (const f of sources.filter((p) => p.includes(join('src', 'renderer')))) {
   for (const m of readFileSync(f, 'utf8').matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) literals.add(m[1].replace(/\\'/g, "'"))
 }
 
+// Names of shell features come from the policy engine and are translated via t(view.detail).
+for (const m of readFileSync(join(SRC, 'shared', 'shell.ts'), 'utf8').matchAll(/'([^'\n]+)'/g)) literals.add(m[1])
+
 // Error strings produced by the main process and translated in the renderer via t(error).
 const mainErrors = ['monitor.ts', 'store.ts', 'mcp-store.ts', 'ssh-connect.ts', 'sftp.ts', 'terminal.ts'].flatMap((f) =>
   [...readFileSync(join(SRC, 'main', f), 'utf8').matchAll(/'([A-Z][^'\n]* [^'\n]*)'/g)].map((m) => m[1])

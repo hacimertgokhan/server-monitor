@@ -87,16 +87,18 @@ claude mcp add --transport http server-monitor http://127.0.0.1:8765/mcp --heade
 { "mcpServers": { "server-monitor": { "url": "http://127.0.0.1:8765/mcp", "headers": { "Authorization": "Bearer <AGENT_TOKEN>" } } } }
 ```
 
-Tools: `list_servers`, `get_server_status`, `list_issues`, `get_policy`, `get_logs` and (only when allowed) `run_command`. The app shows connected agents, lets you set each agent's permissions and server scope, and keeps an **activity log** of every call.
+Tools: `list_servers`, `get_server_status`, `list_issues`, `get_policy`, `get_logs` (with search) and, only when allowed, `run_command`, `run_on_servers`, `read_file`, `manage_service`, `check_command` and `request_access`. The app shows connected agents, lets you set each agent's permissions and server scope, and keeps an **activity log** of every call.
 
 **You control what agents may run.** Pick a command mode:
 
-| Mode                 | Behaviour                                                                                                                           |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Ask me** (default) | Each command waits for your approval in a native dialog. Allow-listed diagnostics (`uptime`, `df`, `docker ps` …) run immediately.  |
-| **Allow list only**  | Only commands matching the allow list run. Substitution, redirects and background jobs are refused because they cannot be verified. |
-| **Deny list**        | Anything runs unless it matches the deny list. Convenient, but a deny list can never be complete.                                   |
-| **No commands**      | Agents can read status and logs only.                                                                                               |
+| Mode                 | Behaviour                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ask me** (default) | Commands that only read run at once (`docker logs web \| grep error`, `tail`, `docker exec web ls` …), as does the allow list. Everything else waits for your approval. |
+| **Allow list only**  | Only commands matching the allow list run. Substitution, redirects and background jobs are refused because they cannot be verified.                                     |
+| **Deny list**        | Anything runs unless it matches the deny list. Convenient, but a deny list can never be complete.                                                                       |
+| **No commands**      | Agents can read status and logs only.                                                                                                                                   |
+
+When you are asked, you can allow the command **once**, let that agent work on that server **for 15 minutes or 1 hour**, or **always allow** exactly that command. An agent can also ask once for a whole task (`request_access`). Temporary access is listed in the app, can be revoked at any time and ends when the app quits; the deny list applies throughout.
 
 Rules are plain text, `*` wildcards or `/regex/`, editable in the app with a built-in **test box** that shows what would happen. A set of destructive commands (`rm -rf /`, `mkfs`, `dd of=/dev/…`, fork bombs …) is blocked in **every** mode and cannot be changed.
 
@@ -104,7 +106,8 @@ Safety design:
 
 - Off by default. The endpoint binds to `127.0.0.1` only, rejects browser requests (`Origin`) and unexpected `Host` headers (DNS rebinding).
 - One bearer token per agent; only its SHA-256 is stored and the token is shown once. Disable, rotate or delete an agent to cut it off immediately.
-- Approvals use a native OS dialog, not the app's web view, so an agent can never approve itself.
+- Approvals use a separate, isolated window with its own minimal bridge; answers from anywhere else are ignored. Closing it, or not answering for two minutes, means no.
+- Files that usually hold credentials (`.env`, `shadow`, SSH keys …) and recursive searches are never treated as harmless reads. This is best effort: switch off _Recognise read-only commands_ if agents should not read other files without asking.
 - Per-agent permissions (status / logs / commands) and server scope; timeouts, output limits and a parallel-command limit.
 
 ## What runs on your servers

@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Far fewer approval questions**: in _Ask me_ mode, commands and pipelines that can only read are recognised and run at once (`docker ps | grep web`, `docker logs … | tail`, `docker exec web ls`). Can be switched off in the policy.
+- **New approval window**: shows which part of the command needs approval, why, and the agent's reason. Allow once, for 15 minutes, for 1 hour, or always allow that exact command. Several questions queue up in one window.
+- **Temporary access** list with revoke, in the Overview and Policy tabs.
+- **New agent tools**: `run_on_servers` (one question for many servers), `read_file`, `manage_service`, `check_command` and `request_access`; `get_logs` can search. Tools carry read-only hints for MCP clients.
+- The activity log can be filtered and tells unanswered requests apart from rejected ones.
+
+### Security
+
+- A quote inside a shell comment could hide a following line from the policy, so a command that was not on the allow list could pass as allowed. Commands with comments are no longer allowed automatically.
+- A command is checked again after approval, in case the agent was disabled or the rules changed while the question was open.
+
 ## [0.5.1] - 2026-10-02
 
 ### Fixed

@@ -246,8 +246,8 @@ const tr: Record<string, string> = {
     'Claude Code veya Cursor gibi ajanlar bu uygulama üzerinden sunucularınıza bağlanabilir.',
   Enable: 'Etkinleştir',
   'Give agents only the access they need': 'Ajanlara yalnızca ihtiyaç duydukları erişimi verin',
-  'An agent can read your servers, and — if you allow it — run commands over your SSH connections. Commands are checked against your policy, can require your approval in a native dialog, and every call is logged. The endpoint is only reachable from this computer.':
-    'Bir ajan sunucularınızı okuyabilir ve izin verirseniz SSH bağlantılarınız üzerinden komut çalıştırabilir. Komutlar politikanıza göre denetlenir, yerel bir pencerede onayınızı isteyebilir ve her çağrı kaydedilir. Uç nokta yalnızca bu bilgisayardan erişilebilir.',
+  'An agent can read your servers, and — if you allow it — run commands over your SSH connections. Commands are checked against your policy, can require your approval in a separate window, and every call is logged. The endpoint is only reachable from this computer.':
+    'Bir ajan sunucularınızı okuyabilir ve izin verirseniz SSH bağlantılarınız üzerinden komut çalıştırabilir. Komutlar politikanıza göre denetlenir, ayrı bir pencerede onayınızı isteyebilir ve her çağrı kaydedilir. Uç nokta yalnızca bu bilgisayardan erişilebilir.',
   Endpoint: 'Uç nokta',
   Apply: 'Uygula',
   'Transport: Streamable HTTP · authentication: one bearer token per agent (create agents in the Agents tab).':
@@ -260,8 +260,8 @@ const tr: Record<string, string> = {
   'A deny list can be bypassed (encoded commands, scripts, aliases). For real safety use "Ask me" or "Allow list only".':
     'Kara liste atlatılabilir (kodlanmış komutlar, betikler, takma adlar). Gerçek güvenlik için "Bana sor" veya "Yalnızca izin listesi"ni kullanın.',
   'Run allow-listed commands without asking': 'İzin listesindeki komutları sormadan çalıştır',
-  'In "Ask me" mode: safe diagnostics run immediately, everything else asks.':
-    '"Bana sor" modunda: güvenli tanılama komutları hemen çalışır, gerisi sorar.',
+  'In "Ask me" mode. When this is off, every single command asks.':
+    '"Bana sor" modunda geçerlidir. Kapalıysa istisnasız her komut sorulur.',
   'Allow pipes and command chaining': 'Boru (pipe) ve komut zincirlemeye izin ver',
   'a | b, a && b, a ; b are allowed when every part is allowed.': 'a | b, a && b, a ; b, her parça izinliyse çalışır.',
   'Timeout (seconds)': 'Zaman aşımı (saniye)',
@@ -290,8 +290,8 @@ const tr: Record<string, string> = {
   '{n} h ago': '{n} sa önce',
   '{n} d ago': '{n} gün önce',
   'Ask me': 'Bana sor',
-  'Every command waits for your approval in a native dialog. Commands on the allow list run immediately (optional).':
-    'Her komut yerel bir pencerede onayınızı bekler. İzin listesindeki komutlar hemen çalışır (isteğe bağlı).',
+  'Commands that only read run at once; anything that can change a server waits for your approval. Recommended.':
+    'Yalnızca okuyan komutlar hemen çalışır; sunucuyu değiştirebilecek her şey onayınızı bekler. Önerilir.',
   'Allow list only': 'Yalnızca izin listesi',
   'Only commands that match the allow list may run; everything else is refused. Shell tricks (substitution, redirects) are refused too.':
     'Yalnızca izin listesiyle eşleşen komutlar çalışır; gerisi reddedilir. Kabuk hileleri (komut ikamesi, yönlendirme) de reddedilir.',
@@ -308,6 +308,39 @@ const tr: Record<string, string> = {
   'Agent name is required': 'Ajan adı gerekli',
   'An agent with this name already exists': 'Bu adda bir ajan zaten var',
   'Too many agents': 'Çok fazla ajan',
+  // approvals
+  'Recognise read-only commands': 'Salt okunur komutları tanı',
+  'Also runs commands that can only read, even when they are not on the list: docker logs web | grep error, tail, docker exec web ls. Files that usually hold credentials still ask.':
+    'Listede olmasa bile yalnızca okuyabilen komutları da çalıştırır: docker logs web | grep error, tail, docker exec web ls. Genelde kimlik bilgisi içeren dosyalar yine sorulur.',
+  'Temporary access': 'Geçici erişim',
+  Revoke: 'Sonlandır',
+  'Revoke all': 'Tümünü sonlandır',
+  '{n} min left': '{n} dk kaldı',
+  'No answer': 'Yanıt yok',
+  'All calls': 'Tüm çağrılar',
+  'Ran without asking': 'Sormadan çalıştı',
+  'Asked you': 'Size soruldu',
+  'Refused or failed': 'Reddedilen veya hatalı',
+  '{agent} asks for temporary access': '{agent} geçici erişim istiyor',
+  '{agent} wants to run a command': '{agent} bir komut çalıştırmak istiyor',
+  '{n} s left': '{n} sn kaldı',
+  '{n} more waiting': '{n} istek daha bekliyor',
+  'The agent says:': 'Ajanın açıklaması:',
+  'While access lasts, this agent runs commands on these servers without asking. The deny list still applies, and you can revoke access at any time under Agents (MCP).':
+    'Erişim sürdükçe bu ajan bu sunucularda sormadan komut çalıştırır. Kara liste geçerli kalır; erişimi Ajanlar (MCP) bölümünden istediğiniz an geri alabilirsiniz.',
+  'The command runs on every server listed above.': 'Komut yukarıdaki sunucuların hepsinde çalışır.',
+  'Asking because it uses something that cannot be checked: {what}.': 'Soruluyor, çünkü denetlenemeyen bir özellik kullanıyor: {what}.',
+  'Asking because it is not on your allow list and is not known to be read-only.':
+    'Soruluyor, çünkü izin listenizde yok ve salt okunur olduğu bilinmiyor.',
+  'Allow access for': 'Erişim süresi',
+  'Stop asking for this agent on this server for': 'Bu ajan için bu sunucuda sorma:',
+  '15 minutes': '15 dakika',
+  '1 hour': '1 saat',
+  Deny: 'Reddet',
+  'Allow once': 'Bir kez izin ver',
+  'Always allow this command': 'Bu komuta hep izin ver',
+  'Adds exactly this command to the allow list, for every agent and server.':
+    'Yalnızca bu komutu, tüm ajanlar ve sunucular için izin listesine ekler.',
   // Root mode: terminal
   Flowchart: 'Akış şeması',
   Root: 'Root',
@@ -436,7 +469,18 @@ const tr: Record<string, string> = {
     'Sunucu anahtarı değişti! Olası MITM saldırısı — beklenen bir değişiklikse sunucuyu silip yeniden ekleyin.'
 }
 
-const catalogues: Record<Lang, Record<string, string>> = { en: {}, tr }
+/** Names of shell features, produced by the policy engine (src/shared/shell.ts). */
+const shellFeatures: Record<string, string> = {
+  'command substitution': 'komut ikamesi',
+  'ANSI-C quoting': 'ANSI-C tırnaklama',
+  'process substitution': 'süreç ikamesi',
+  redirection: 'yönlendirme',
+  'background job': 'arka plan işi',
+  'line continuation': 'satır devamı',
+  comment: 'yorum satırı'
+}
+
+const catalogues: Record<Lang, Record<string, string>> = { en: {}, tr: { ...tr, ...shellFeatures } }
 
 export function resolveLang(pref: Language): Lang {
   if (pref === 'en' || pref === 'tr') return pref

@@ -3,6 +3,11 @@
  * policy engine. Nothing here touches the network or the disk, so it is easy to test exhaustively.
  */
 
+import { isReadOnlySegment } from './readonly'
+import { splitShell } from './shell'
+
+export { splitShell } from './shell'
+
 export type ExecMode = 'off' | 'ask' | 'whitelist' | 'blacklist'
 
 export interface Policy {
@@ -13,6 +18,8 @@ export interface Policy {
   allow: string[]
   /** In "ask" mode, run allow-listed commands immediately instead of prompting. */
   autoAllowSafe: boolean
+  /** With autoAllowSafe: also run commands the built-in analyser recognises as read-only (`docker logs x | grep err`). */
+  smartReadOnly: boolean
   /** "whitelist" mode: allow `a | b`, `a && b`, `a ; b` when every part is allowed. */
   allowChaining: boolean
   timeoutSec: number
@@ -51,9 +58,42 @@ export interface McpState {
   url: string
   clients: McpClientView[]
   policy: Policy
+  /** Temporary access the user gave from the approval window. Lives in memory only. */
+  grants: Grant[]
 }
 
-export type AuditDecision = 'ok' | 'allowed' | 'approved' | 'denied' | 'rejected' | 'error'
+/** "Do not ask again for a while": one agent on one server. The deny list and the built-in blocks still apply. */
+export interface Grant {
+  id: string
+  clientId: string
+  clientName: string
+  serverId: string
+  serverName: string
+  expiresAt: number
+}
+
+export type ApprovalChoice = 'deny' | 'once' | 'grant-15m' | 'grant-1h' | 'always'
+
+/** What the approval window shows. */
+export interface ApprovalView {
+  id: string
+  /** command = run this once · access = the agent asks not to be asked for a while */
+  kind: 'command' | 'access'
+  clientName: string
+  serverNames: string[]
+  /** Empty for kind "access". */
+  command: string
+  /** The agent's own explanation. Untrusted text: always shown as a claim. */
+  reason?: string
+  /** The part of the command that made the policy ask, or the shell feature it could not verify. */
+  detail?: string
+  /** The allow-list rule "Always allow" would add; absent when the command is too complex for one. */
+  rule?: string
+  createdAt: number
+  expiresAt: number
+}
+
+export type AuditDecision = 'ok' | 'allowed' | 'approved' | 'denied' | 'rejected' | 'expired' | 'error'
 
 export interface AuditEntry {
   ts: number
@@ -186,6 +226,7 @@ export const DEFAULT_POLICY: Policy = {
   deny: DEFAULT_DENY,
   allow: DEFAULT_ALLOW,
   autoAllowSafe: true,
+  smartReadOnly: true,
   allowChaining: true,
   timeoutSec: 60,
   maxOutputKb: 200
@@ -206,106 +247,6 @@ export const HARD_DENY: { id: string; re: RegExp }[] = [
   { id: 'disk wiping tool', re: /\b(wipefs|shred|fdisk|sfdisk|parted|cfdisk|blkdiscard)\b/ },
   { id: 'cryptsetup destroy', re: /\bcryptsetup\s+(luksformat|erase|luksaddkey|luksremovekey)/ }
 ]
-
-// ---------------------------------------------------------------- shell splitting
-export interface ShellParts {
-  /** Commands separated by `;` `&&` `||` `|` (quotes respected). */
-  segments: string[]
-  /** Shell features a text policy cannot verify (command substitution, redirects, background jobs, ...). */
-  complex: string[]
-  hasPipe: boolean
-  hasChain: boolean
-  unbalancedQuotes: boolean
-}
-
-const SAFE_REDIRECTS = /\s(2>&1|1>&2|>\/dev\/null|2>\/dev\/null|&>\/dev\/null|<\/dev\/null)(?=\s|$)/g
-
-/** Splits a command line into segments while watching for constructs that make it unverifiable. */
-export function splitShell(input: string): ShellParts {
-  // harmless redirections are removed first so `cmd 2>&1` is not flagged
-  const cmd = ` ${input.trim()} `.replace(SAFE_REDIRECTS, ' ').trim()
-  const complex = new Set<string>()
-  const segments: string[] = []
-  let cur = ''
-  let quote: '' | "'" | '"' = ''
-  let hasPipe = false
-  let hasChain = false
-  const push = (): void => {
-    if (cur.trim()) segments.push(cur.trim())
-    cur = ''
-  }
-
-  for (let i = 0; i < cmd.length; i++) {
-    const c = cmd[i]
-    const n = cmd[i + 1]
-    if (quote === "'") {
-      if (c === "'") quote = ''
-      cur += c
-      continue
-    }
-    if (quote === '"') {
-      if (c === '\\' && n !== undefined) {
-        cur += c + n
-        i++
-        continue
-      }
-      if (c === '"') quote = ''
-      else if (c === '`' || (c === '$' && (n === '(' || n === '{'))) complex.add('command substitution')
-      cur += c
-      continue
-    }
-    // ---- outside quotes
-    if (c === '\\') {
-      if (n === '\n') complex.add('line continuation')
-      cur += c + (n ?? '')
-      i++
-      continue
-    }
-    if (c === "'" || c === '"') {
-      quote = c
-      cur += c
-      continue
-    }
-    if (c === '`') complex.add('command substitution')
-    if (c === '$' && (n === '(' || n === '{' || n === "'" || n === '"'))
-      complex.add(n === '(' || n === '{' ? 'command substitution' : 'ANSI-C quoting')
-    if ((c === '<' || c === '>') && n === '(') complex.add('process substitution')
-    if (c === '>' || c === '<') complex.add('redirection')
-    if (c === '\n' || c === '\r') {
-      complex.add('multiple lines')
-      hasChain = true
-      push()
-      continue
-    }
-    if (c === ';') {
-      hasChain = true
-      push()
-      continue
-    }
-    if (c === '&') {
-      if (n === '&') {
-        hasChain = true
-        i++
-        push()
-      } else {
-        complex.add('background job')
-        push()
-      }
-      continue
-    }
-    if (c === '|') {
-      if (n === '|') {
-        hasChain = true
-        i++
-      } else hasPipe = true
-      push()
-      continue
-    }
-    cur += c
-  }
-  push()
-  return { segments, complex: [...complex], hasPipe, hasChain, unbalancedQuotes: quote !== '' }
-}
 
 // ---------------------------------------------------------------- rule matching
 /** Lower-case, drop quotes/backslashes, collapse whitespace: defeats `r""m -rf` style padding. */
@@ -380,6 +321,7 @@ export type VerdictCode =
   | 'not-allowed'
   | 'ask'
   | 'allow-safe'
+  | 'allow-readonly'
   | 'allow'
 
 export interface Verdict {
@@ -396,6 +338,8 @@ const verdict = (decision: Verdict['decision'], code: VerdictCode, segments: str
   detail,
   segments
 })
+
+const hasTraversal = (s: string): boolean => /(^|[\s/])\.\.(\/|\s|$)/.test(s)
 
 /** Decides what may happen with a command line. `ask` means: the user must approve this exact command. */
 export function evaluateCommand(command: string, policy: Policy): Verdict {
@@ -423,7 +367,7 @@ export function evaluateCommand(command: string, policy: Policy): Verdict {
     for (const s of segments) if (!allow.some((a) => a.test(s))) return { ok: false, bad: s }
     return { ok: true }
   }
-  const traversal = segments.find((s) => /(^|[\s/])\.\.(\/|\s|$)/.test(s))
+  const traversal = segments.find(hasTraversal)
 
   if (policy.mode === 'blacklist') return verdict('allow', 'allow', segments)
 
@@ -436,10 +380,32 @@ export function evaluateCommand(command: string, policy: Policy): Verdict {
   }
 
   // ask
-  if (policy.autoAllowSafe && !parts.complex.length && !traversal && (!parts.hasChain && !parts.hasPipe ? true : policy.allowChaining)) {
-    if (allSegmentsAllowed().ok) return verdict('allow', 'allow-safe', segments)
+  // Several lines are just several commands here; every other unverifiable construct has to be looked at by the user.
+  const unverifiable = parts.complex.find((c) => c !== 'multiple lines')
+  if (unverifiable) return verdict('ask', 'ask', segments, unverifiable)
+  if ((parts.hasPipe || parts.hasChain) && !policy.allowChaining) return verdict('ask', 'ask', segments)
+
+  let usedAnalyser = false
+  for (const s of segments) {
+    if (policy.autoAllowSafe && !hasTraversal(s) && allow.some((a) => a.test(s))) continue
+    if (!policy.autoAllowSafe || !policy.smartReadOnly || hasTraversal(s) || !isReadOnlySegment(s))
+      return verdict('ask', 'ask', segments, s)
+    usedAnalyser = true
   }
-  return verdict('ask', 'ask', segments, parts.complex[0])
+  return verdict('allow', usedAnalyser ? 'allow-readonly' : 'allow-safe', segments)
+}
+
+/**
+ * The allow-list rule that "Always allow" adds: exactly this command and nothing else. Null when the command has several
+ * parts or shell features, because the allow list could not verify those anyway.
+ */
+export function exactRule(command: string): string | null {
+  const cmd = command.trim()
+  const parts = splitShell(cmd)
+  if (parts.complex.length || parts.unbalancedQuotes || parts.segments.length !== 1 || parts.segments[0] !== cmd) return null
+  if (hasTraversal(cmd)) return null
+  const rule = `/^${cmd.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$/`
+  return validateRule(rule) ? null : rule
 }
 
 // ---------------------------------------------------------------- human-readable text (both languages)
@@ -457,8 +423,9 @@ const VERDICT_TEXT: Record<VerdictLang, Record<VerdictCode, (d?: string) => stri
     chaining: () => 'Pipes and command chaining are not allowed',
     traversal: (d) => `Path traversal (..) is not allowed: ${d}`,
     'not-allowed': (d) => `Not on the allow list: ${d}`,
-    ask: () => 'Needs your approval',
+    ask: (d) => (d ? `Needs your approval: ${d}` : 'Needs your approval'),
     'allow-safe': () => 'Allowed automatically (matches the allow list)',
+    'allow-readonly': () => 'Allowed automatically (recognised as read-only)',
     allow: () => 'Allowed'
   },
   tr: {
@@ -472,8 +439,9 @@ const VERDICT_TEXT: Record<VerdictLang, Record<VerdictCode, (d?: string) => stri
     chaining: () => 'Boru (pipe) ve komut zincirleme kapalı',
     traversal: (d) => `Yol atlama (..) kabul edilmiyor: ${d}`,
     'not-allowed': (d) => `İzin listesinde yok: ${d}`,
-    ask: () => 'Onayınız gerekiyor',
+    ask: (d) => (d ? `Onayınız gerekiyor: ${d}` : 'Onayınız gerekiyor'),
     'allow-safe': () => 'Otomatik izin verildi (izin listesiyle eşleşiyor)',
+    'allow-readonly': () => 'Otomatik izin verildi (salt okunur olduğu anlaşıldı)',
     allow: () => 'İzin verildi'
   }
 }
@@ -510,6 +478,7 @@ export function sanitizePolicy(input: unknown): Policy {
     deny: Array.isArray(p.deny) ? cleanRules(p.deny) : [...DEFAULT_DENY],
     allow: Array.isArray(p.allow) ? cleanRules(p.allow) : [...DEFAULT_ALLOW],
     autoAllowSafe: typeof p.autoAllowSafe === 'boolean' ? p.autoAllowSafe : DEFAULT_POLICY.autoAllowSafe,
+    smartReadOnly: typeof p.smartReadOnly === 'boolean' ? p.smartReadOnly : DEFAULT_POLICY.smartReadOnly,
     allowChaining: typeof p.allowChaining === 'boolean' ? p.allowChaining : DEFAULT_POLICY.allowChaining,
     timeoutSec: clamp(p.timeoutSec, TIMEOUT_RANGE.min, TIMEOUT_RANGE.max, DEFAULT_POLICY.timeoutSec),
     maxOutputKb: clamp(p.maxOutputKb, OUTPUT_RANGE.min, OUTPUT_RANGE.max, DEFAULT_POLICY.maxOutputKb)

@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { McpAccess } from './mcp-access'
 import { Card } from './mcp-overview'
 
 const MODES: { id: ExecMode; icon: typeof Ban; title: string; text: string }[] = [
@@ -25,7 +26,7 @@ const MODES: { id: ExecMode; icon: typeof Ban; title: string; text: string }[] =
     id: 'ask',
     icon: Hand,
     title: 'Ask me',
-    text: 'Every command waits for your approval in a native dialog. Commands on the allow list run immediately (optional).'
+    text: 'Commands that only read run at once; anything that can change a server waits for your approval. Recommended.'
   },
   {
     id: 'whitelist',
@@ -153,6 +154,7 @@ export function McpPolicy({ state, mcp }: { state: McpState; mcp: McpApi }) {
 
   return (
     <div className="space-y-4">
+      <McpAccess state={state} mcp={mcp} />
       <div className="grid gap-2 sm:grid-cols-2">
         {MODES.map(({ id, icon: Icon, title, text }) => {
           const on = draft.mode === id
@@ -196,10 +198,30 @@ export function McpPolicy({ state, mcp }: { state: McpState; mcp: McpApi }) {
           <span>
             {t('Run allow-listed commands without asking')}
             <span className="block text-xs text-muted-foreground">
-              {t('In "Ask me" mode: safe diagnostics run immediately, everything else asks.')}
+              {t('In "Ask me" mode. When this is off, every single command asks.')}
             </span>
           </span>
           <Switch checked={draft.autoAllowSafe} onCheckedChange={(v) => setDraft({ ...draft, autoAllowSafe: v })} />
+        </label>
+        <label
+          className={cn(
+            'no-drag flex items-center justify-between gap-3 text-sm text-foreground sm:col-span-2',
+            !draft.autoAllowSafe && 'opacity-50'
+          )}
+        >
+          <span>
+            {t('Recognise read-only commands')}
+            <span className="block text-xs text-muted-foreground">
+              {t(
+                'Also runs commands that can only read, even when they are not on the list: docker logs web | grep error, tail, docker exec web ls. Files that usually hold credentials still ask.'
+              )}
+            </span>
+          </span>
+          <Switch
+            checked={draft.smartReadOnly}
+            disabled={!draft.autoAllowSafe}
+            onCheckedChange={(v) => setDraft({ ...draft, smartReadOnly: v })}
+          />
         </label>
         <label className="no-drag flex items-center justify-between gap-3 text-sm text-foreground sm:col-span-2">
           <span>

@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch'
 import { useT } from '@/lib/i18n'
 import { claudeCodeCommand, jsonConfig } from '@/lib/mcp-client'
 import { cn } from '@/lib/utils'
+import { McpAccess } from './mcp-access'
 
 /** A titled, copyable block of text (commands, JSON). */
 export function Snippet({ title, text }: { title: string; text: string }) {
@@ -89,13 +90,15 @@ export function McpOverview({ state, mcp }: Props) {
         {error && <p className="mt-3 rounded-md bg-bad/10 px-3 py-2 text-xs text-bad">{t(error)}</p>}
       </Card>
 
+      <McpAccess state={state} mcp={mcp} />
+
       <div className="flex gap-3 rounded-lg border border-warn/40 bg-warn/10 p-4 text-sm text-foreground">
         <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warn" />
         <div className="space-y-1.5">
           <div className="font-medium">{t('Give agents only the access they need')}</div>
           <p className="text-xs leading-5 text-muted-foreground">
             {t(
-              'An agent can read your servers, and — if you allow it — run commands over your SSH connections. Commands are checked against your policy, can require your approval in a native dialog, and every call is logged. The endpoint is only reachable from this computer.'
+              'An agent can read your servers, and — if you allow it — run commands over your SSH connections. Commands are checked against your policy, can require your approval in a separate window, and every call is logged. The endpoint is only reachable from this computer.'
             )}
           </p>
         </div>
