@@ -1,4 +1,4 @@
-import type { AuditEntry, Capabilities, McpState, NewClientInput, Policy } from './mcp'
+import type { AuditEntry, Capabilities, McpState, NewClientInput, Policy, ApprovalChoice, ApprovalView } from './mcp'
 import { DEFAULT_TERMINAL } from './remote'
 import type { ClipboardApi, SftpApi, TermApi, TerminalSettings } from './remote'
 export type AuthType = 'password' | 'key'
@@ -193,9 +193,18 @@ export interface McpApi {
   rotateToken(id: string): Promise<McpResult>
   deleteAgent(id: string): Promise<McpResult>
   setPolicy(policy: Policy): Promise<McpResult>
+  /** Ends temporary access given from the approval window. */
+  revokeGrant(id: string): Promise<McpResult>
   getAudit(limit?: number): Promise<AuditEntry[]>
   clearAudit(): Promise<void>
   onChange(cb: (s: McpState) => void): () => void
+}
+
+/** Bridge of the approval window (its own preload; the main window does not have it). */
+export interface ApprovalApi {
+  list(): Promise<ApprovalView[]>
+  answer(id: string, choice: ApprovalChoice): void
+  onChange(cb: (v: ApprovalView[]) => void): () => void
 }
 
 export interface Api {

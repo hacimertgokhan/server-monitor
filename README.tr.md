@@ -66,16 +66,18 @@ Sunucusuz denemek için boş ekrandaki **Demo ile önizle**'yi kullanın.
 claude mcp add --transport http server-monitor http://127.0.0.1:8765/mcp --header "Authorization: Bearer <AJAN_TOKENI>"
 ```
 
-Araçlar: `list_servers`, `get_server_status`, `list_issues`, `get_policy`, `get_logs` ve (yalnızca izinliyse) `run_command`. Uygulama bağlı ajanları gösterir, her ajanın yetkilerini ve sunucu kapsamını ayarlamanızı sağlar ve her çağrının **etkinlik kaydını** tutar.
+Araçlar: `list_servers`, `get_server_status`, `list_issues`, `get_policy`, `get_logs` (aramalı) ve yalnızca izinliyse `run_command`, `run_on_servers`, `read_file`, `manage_service`, `check_command`, `request_access`. Uygulama bağlı ajanları gösterir, her ajanın yetkilerini ve sunucu kapsamını ayarlamanızı sağlar ve her çağrının **etkinlik kaydını** tutar.
 
 **Ajanların ne çalıştırabileceğini siz belirlersiniz:**
 
-| Mod                       | Davranış                                                                                                                            |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Bana sor** (varsayılan) | Her komut yerel bir pencerede onayınızı bekler. İzin listesindeki tanılama komutları (`uptime`, `df`, `docker ps` …) hemen çalışır. |
-| **Yalnızca izin listesi** | Yalnızca izin listesiyle eşleşen komutlar çalışır. Komut ikamesi, yönlendirme ve arka plan işleri doğrulanamadığı için reddedilir.  |
-| **Kara liste**            | Kara listede olmayan her şey çalışır. Kolaydır ama kara liste asla eksiksiz olamaz.                                                 |
-| **Komut yok**             | Ajanlar yalnızca durum ve log okuyabilir.                                                                                           |
+| Mod                       | Davranış                                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Bana sor** (varsayılan) | Yalnızca okuyan komutlar (`docker logs web \| grep error`, `tail`, `docker exec web ls` …) ve izin listesi hemen çalışır. Gerisi onayınızı bekler. |
+| **Yalnızca izin listesi** | Yalnızca izin listesiyle eşleşen komutlar çalışır. Komut ikamesi, yönlendirme ve arka plan işleri doğrulanamadığı için reddedilir.                 |
+| **Kara liste**            | Kara listede olmayan her şey çalışır. Kolaydır ama kara liste asla eksiksiz olamaz.                                                                |
+| **Komut yok**             | Ajanlar yalnızca durum ve log okuyabilir.                                                                                                          |
+
+Size sorulduğunda komuta **bir kez** izin verebilir, ajanın o sunucuda **15 dakika veya 1 saat** sormadan çalışmasını sağlayabilir ya da tam olarak o komuta **hep** izin verebilirsiniz. Ajan bir işin tamamı için tek seferde de izin isteyebilir (`request_access`). Geçici erişim uygulamada listelenir, istediğiniz an sonlandırılır ve uygulama kapanınca biter; kara liste her zaman geçerlidir.
 
 Kurallar düz metin, `*` joker veya `/regex/` olabilir; uygulamada düzenlenir ve ne olacağını gösteren bir **deneme kutusu** vardır. Yıkıcı komutlar (`rm -rf /`, `mkfs`, `dd of=/dev/…`, fork bomb …) **her modda** engellidir ve değiştirilemez.
 
@@ -83,7 +85,8 @@ Güvenlik tasarımı:
 
 - Varsayılan olarak kapalı. Uç nokta yalnızca `127.0.0.1`'e bağlanır, tarayıcı isteklerini (`Origin`) ve beklenmedik `Host` başlıklarını (DNS rebinding) reddeder.
 - Ajan başına bir bearer token; yalnızca SHA-256 özeti saklanır, token bir kez gösterilir. Bir ajanı devre dışı bırakmak, yenilemek veya silmek erişimi anında keser.
-- Onaylar uygulamanın web görünümünde değil, yerel işletim sistemi penceresinde alınır; bu yüzden ajan kendi kendini onaylayamaz.
+- Onaylar, kendi küçük köprüsü olan ayrı ve yalıtılmış bir pencerede alınır; başka yerden gelen yanıtlar yok sayılır. Pencereyi kapatmak veya iki dakika yanıt vermemek "hayır" demektir.
+- Genelde kimlik bilgisi içeren dosyalar (`.env`, `shadow`, SSH anahtarları …) ve özyinelemeli aramalar zararsız okuma sayılmaz. Bu bir garanti değildir: ajanlar diğer dosyaları da sormadan okumasın istiyorsanız _Salt okunur komutları tanı_ seçeneğini kapatın.
 - Ajan başına yetkiler (durum / log / komut) ve sunucu kapsamı; zaman aşımı, çıktı sınırı ve eşzamanlı komut sınırı.
 
 ## Sunucularınızda ne çalışır?

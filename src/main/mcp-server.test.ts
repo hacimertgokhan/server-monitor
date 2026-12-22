@@ -72,7 +72,7 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'sm-mcp-srv-'))
   store = new McpStore(dir)
   exec = vi.fn<McpDeps['exec']>(async () => result())
-  approve = vi.fn<McpDeps['approve']>(async () => true)
+  approve = vi.fn<McpDeps['approve']>(async () => 'approved')
   deps = {
     store,
     version: '9.9.9',
@@ -217,7 +217,7 @@ describe('capabilities decide which tools exist', () => {
   it('an exec agent gets run_command; without read/logs those tools disappear', async () => {
     const { token } = agent('ex', { exec: true, read: false, logs: false })
     const names = (await (await connect(token)).listTools()).tools.map((t) => t.name)
-    expect(names).toEqual(['run_command'])
+    expect(names).toEqual(['run_command', 'run_on_servers', 'read_file', 'manage_service', 'check_command', 'request_access'])
   })
 
   it('records what the agent calls itself and counts calls', async () => {
@@ -287,7 +287,15 @@ describe('run_command', () => {
     expect(approve).not.toHaveBeenCalled()
 
     const risky = await call(c, 'run_command', { server: 's-web', command: 'docker restart web' })
-    expect(approve).toHaveBeenCalledWith({ clientName: 'ex', serverName: 'web-prod-01', command: 'docker restart web' })
+    expect(approve).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'command',
+        clientName: 'ex',
+        servers: [{ id: 's-web', name: 'web-prod-01' }],
+        command: 'docker restart web',
+        rule: '/^docker restart web$/'
+      })
+    )
     expect(isError(risky)).toBe(false)
     expect(exec).toHaveBeenCalledTimes(2)
   })
@@ -295,7 +303,7 @@ describe('run_command', () => {
   it('ask mode: a rejected (or unanswered) command never reaches the server', async () => {
     const c = await connect(agent('ex', { exec: true }).token)
     setMode('ask')
-    approve.mockResolvedValueOnce(false)
+    approve.mockResolvedValueOnce('rejected')
     const r = await call(c, 'run_command', { server: 's-web', command: 'docker restart web' })
     expect(isError(r)).toBe(true)
     expect(text(r)).toMatch(/did not approve/)
@@ -373,7 +381,7 @@ describe('run_command', () => {
     await call(c, 'run_command', { server: 's-web', command: 'uptime' })
     await call(c, 'run_command', { server: 's-web', command: 'docker restart web' })
     await call(c, 'run_command', { server: 's-web', command: 'reboot' })
-    approve.mockResolvedValueOnce(false)
+    approve.mockResolvedValueOnce('rejected')
     await call(c, 'run_command', { server: 's-web', command: 'apt upgrade -y' })
     const decisions = store
       .readAudit()
@@ -401,5 +409,120 @@ describe('run_command', () => {
     releases.forEach((r) => r())
     exec.mockImplementation(async () => result())
     await Promise.allSettled(pending)
+  })
+})
+
+describe('approval outcomes', () => {
+  it('tells an unanswered request apart from a rejected one', async () => {
+    const c = await connect(agent('ex', { exec: true }).token)
+    approve.mockResolvedValueOnce('expired')
+    const r = await call(c, 'run_command', { server: 's-web', command: 'apt update' })
+    expect(text(r)).toMatch(/nobody answered/)
+    expect(store.readAudit()[0].decision).toBe('expired')
+  })
+
+  it('marks commands that ran under temporary access', async () => {
+    const c = await connect(agent('ex', { exec: true }).token)
+    approve.mockResolvedValueOnce('granted')
+    await call(c, 'run_command', { server: 's-web', command: 'apt update' })
+    expect(store.readAudit()[0]).toMatchObject({ decision: 'allowed', reason: 'Temporary access' })
+  })
+
+  it('does not run when the agent was cut off or the rules changed while waiting', async () => {
+    const a = agent('ex', { exec: true })
+    const c = await connect(a.token)
+    approve.mockImplementationOnce(async () => {
+      setMode('off')
+      return 'approved'
+    })
+    expect(text(await call(c, 'run_command', { server: 's-web', command: 'apt update' }))).toMatch(/disabled/)
+    setMode('ask')
+    approve.mockImplementationOnce(async () => {
+      store.updateClient(a.id, { enabled: false })
+      return 'approved'
+    })
+    expect(text(await call(c, 'run_command', { server: 's-web', command: 'apt update' }))).toMatch(/no longer has access/)
+    expect(exec).not.toHaveBeenCalled()
+  })
+})
+
+describe('dedicated tools', () => {
+  it('are only offered to agents that may run commands', async () => {
+    const names = async (exec_: boolean): Promise<string[]> =>
+      (await (await connect(agent(`n${exec_}`, { exec: exec_ }).token)).listTools()).tools.map((x) => x.name)
+    const extra = ['run_command', 'run_on_servers', 'read_file', 'manage_service', 'check_command', 'request_access']
+    expect(await names(true)).toEqual(expect.arrayContaining(extra))
+    for (const n of await names(false)) expect(extra).not.toContain(n)
+  })
+
+  it('read_file: ordinary files at once, credentials ask, paths are quoted', async () => {
+    const c = await connect(agent('ex', { exec: true }).token)
+    expect(text(await call(c, 'read_file', { server: 's-web', path: '/etc/hosts' }))).toBe('ok\n')
+    expect(exec.mock.calls[0][1]).toBe("tail -n 200 '/etc/hosts'")
+    await call(c, 'read_file', { server: 's-web', path: "/tmp/a'; id; '", from_line: 5, lines: 3 })
+    expect(exec.mock.calls[1][1]).toBe("sed -n '5,7p' '/tmp/a'\\''; id; '\\'''")
+    expect(approve).not.toHaveBeenCalled()
+    await call(c, 'read_file', { server: 's-web', path: '/app/.env' })
+    expect(approve).toHaveBeenCalledTimes(1)
+    expect(isError(await call(c, 'read_file', { server: 's-web', path: 'etc/hosts' }))).toBe(true)
+    exec.mockResolvedValueOnce({ ...result(), stdout: '', stderr: 'No such file', code: 1 })
+    expect(text(await call(c, 'read_file', { server: 's-web', path: '/nope' }))).toBe('No such file')
+  })
+
+  it('manage_service: follows the policy and refuses names that are not names', async () => {
+    const c = await connect(agent('ex', { exec: true }).token)
+    await call(c, 'manage_service', { server: 's-web', kind: 'service', name: 'nginx', action: 'restart', reason: 'new config' })
+    expect(approve).toHaveBeenCalledWith(expect.objectContaining({ command: 'systemctl restart nginx', reason: 'new config' }))
+    expect(text(await call(c, 'manage_service', { server: 's-web', kind: 'service', name: 'nginx', action: 'stop' }))).toMatch(/deny list/)
+    for (const name of ['a; id', '-f', '$(id)', 'a b'])
+      expect(isError(await call(c, 'manage_service', { server: 's-web', kind: 'docker', name, action: 'restart' })), name).toBe(true)
+    expect(exec).toHaveBeenCalledTimes(1)
+  })
+
+  it('run_on_servers: asks once, audits every server and stays in scope', async () => {
+    const c = await connect(agent('ex', { exec: true }).token)
+    exec.mockImplementation(async (id) => {
+      if (id === 's-db') throw new Error('Server is offline')
+      return result()
+    })
+    const rows = JSON.parse(text(await call(c, 'run_on_servers', { servers: ['s-web', 's-db', 'web-prod-01'], command: 'apt update' })))
+    expect(rows).toMatchObject([
+      { server: 'web-prod-01', exitCode: 0 },
+      { server: 'db-master', error: 'Server is offline' }
+    ])
+    expect(approve).toHaveBeenCalledTimes(1)
+    expect(store.readAudit().map((e) => e.decision)).toEqual(expect.arrayContaining(['approved', 'error']))
+    const narrow = await connect(agent('narrow', { exec: true }, ['s-web']).token)
+    expect(isError(await call(narrow, 'run_on_servers', { servers: ['s-web', 's-db'], command: 'uptime' }))).toBe(true)
+  })
+
+  it('check_command: explains without running or asking', async () => {
+    const c = await connect(agent('ex', { exec: true }).token)
+    const check = async (command: string): Promise<string> => JSON.parse(text(await call(c, 'check_command', { command }))).decision
+    expect(await check('docker ps | grep web')).toBe('runs at once')
+    expect(await check('docker restart web')).toBe('asks the user')
+    expect(await check('reboot')).toBe('refused')
+    expect(exec).not.toHaveBeenCalled()
+    expect(approve).not.toHaveBeenCalled()
+  })
+
+  it('request_access: one question for the whole task, only in ask mode', async () => {
+    const c = await connect(agent('ex', { exec: true }).token)
+    const ask = { servers: ['s-web', 's-db'], reason: 'Upgrade nginx on both servers' }
+    expect(isError(await call(c, 'request_access', ask))).toBe(false)
+    expect(approve).toHaveBeenCalledWith(expect.objectContaining({ kind: 'access', reason: ask.reason }))
+    approve.mockResolvedValueOnce('rejected')
+    expect(isError(await call(c, 'request_access', ask))).toBe(true)
+    setMode('whitelist')
+    expect(text(await call(c, 'request_access', ask))).toMatch(/does not apply/)
+    expect(exec).not.toHaveBeenCalled()
+  })
+
+  it('get_logs: searches without a shell', async () => {
+    const c = await connect(agent('a', {}).token)
+    ;(deps.fetchLogs as Mock).mockResolvedValue({ ok: true, text: 'GET /\nERROR x\nwarn y', at: 1 })
+    const args = { server: 's-web', kind: 'docker', name: 'web' }
+    expect(text(await call(c, 'get_logs', { ...args, search: 'error|warn' }))).toBe('ERROR x\nwarn y')
+    expect(text(await call(c, 'get_logs', { ...args, search: 'zzz' }))).toMatch(/No line contains/)
   })
 })

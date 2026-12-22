@@ -5,6 +5,7 @@ import type { McpApi } from '@shared/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 
 const DECISION: Record<AuditDecision, { label: string; variant: 'ok' | 'info' | 'bad' | 'warn' | 'muted' | 'caution' }> = {
   ok: { label: 'Read', variant: 'muted' },
@@ -12,13 +13,24 @@ const DECISION: Record<AuditDecision, { label: string; variant: 'ok' | 'info' | 
   approved: { label: 'Approved by you', variant: 'info' },
   denied: { label: 'Refused', variant: 'bad' },
   rejected: { label: 'Rejected by you', variant: 'warn' },
+  expired: { label: 'No answer', variant: 'muted' },
   error: { label: 'Error', variant: 'caution' }
 }
+
+type Filter = 'all' | 'auto' | 'asked' | 'blocked'
+
+const FILTERS: { id: Filter; label: string; decisions: AuditDecision[] | null }[] = [
+  { id: 'all', label: 'All calls', decisions: null },
+  { id: 'auto', label: 'Ran without asking', decisions: ['ok', 'allowed'] },
+  { id: 'asked', label: 'Asked you', decisions: ['approved', 'rejected', 'expired'] },
+  { id: 'blocked', label: 'Refused or failed', decisions: ['denied', 'error'] }
+]
 
 /** Everything agents did, newest first. Stored only on this computer. */
 export function McpActivity({ mcp }: { mcp: McpApi }) {
   const { t, locale } = useI18n()
   const [rows, setRows] = useState<AuditEntry[] | null>(null)
+  const [filter, setFilter] = useState<Filter>('all')
 
   const load = useCallback(async () => setRows(await mcp.getAudit(300)), [mcp])
   useEffect(() => {
@@ -33,8 +45,31 @@ export function McpActivity({ mcp }: { mcp: McpApi }) {
     return today ? d.toLocaleTimeString(locale) : `${d.toLocaleDateString(locale)} ${d.toLocaleTimeString(locale)}`
   }
 
+  const matching = (id: Filter): AuditEntry[] => {
+    const decisions = FILTERS.find((f) => f.id === id)?.decisions
+    return (rows ?? []).filter((r) => !decisions || decisions.includes(r.decision))
+  }
+  const shown = matching(filter)
+
   return (
     <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            aria-pressed={filter === f.id}
+            onClick={() => setFilter(f.id)}
+            className={cn(
+              'no-drag rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              filter === f.id ? 'border-foreground/50 bg-secondary' : 'border-border bg-card hover:border-dim'
+            )}
+          >
+            <span className="block text-lg font-semibold leading-6 tabular-nums text-foreground">{matching(f.id).length}</span>
+            <span className="block text-xs text-muted-foreground">{t(f.label)}</span>
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {t('Every call an agent makes, including refused ones. Stored only on this computer.')}
@@ -58,7 +93,7 @@ export function McpActivity({ mcp }: { mcp: McpApi }) {
         </div>
       </div>
 
-      {rows && rows.length === 0 ? (
+      {rows && shown.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
           {t('No activity yet')}
         </p>
@@ -75,7 +110,7 @@ export function McpActivity({ mcp }: { mcp: McpApi }) {
               </tr>
             </thead>
             <tbody className="select-text">
-              {(rows ?? []).map((r, i) => (
+              {shown.map((r, i) => (
                 <tr key={`${r.ts}-${i}`} className="border-t border-border align-top">
                   <td className="whitespace-nowrap px-3 py-1.5 text-muted-foreground">{when(r.ts)}</td>
                   <td className="whitespace-nowrap px-3 py-1.5 text-foreground">{r.clientName}</td>

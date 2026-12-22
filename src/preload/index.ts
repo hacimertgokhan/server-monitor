@@ -20,6 +20,7 @@ const api: Api = {
     rotateToken: (id) => ipcRenderer.invoke('mcp:agent:rotate', id),
     deleteAgent: (id) => ipcRenderer.invoke('mcp:agent:delete', id),
     setPolicy: (policy) => ipcRenderer.invoke('mcp:policy', policy),
+    revokeGrant: (id) => ipcRenderer.invoke('mcp:grant:revoke', id),
     getAudit: (limit) => ipcRenderer.invoke('mcp:audit', limit),
     clearAudit: () => ipcRenderer.invoke('mcp:audit:clear'),
     onChange: (cb) => sub<McpState>('mcp:update', cb)

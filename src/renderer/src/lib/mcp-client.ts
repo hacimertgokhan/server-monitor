@@ -36,6 +36,16 @@ function createDemoMcp(): McpApi {
     listening: true,
     url: 'http://127.0.0.1:8765/mcp',
     policy: sanitizePolicy(DEFAULT_POLICY),
+    grants: [
+      {
+        id: 'demo-g',
+        clientId: 'demo-a',
+        clientName: 'Claude Code',
+        serverId: 'demo-web',
+        serverName: 'web-prod-01',
+        expiresAt: now + 14 * 60_000
+      }
+    ],
     clients: [
       {
         id: 'demo-a',
@@ -179,6 +189,10 @@ function createDemoMcp(): McpApi {
     },
     setPolicy: async (policy) => {
       state = { ...state, policy: sanitizePolicy(policy) }
+      return done()
+    },
+    revokeGrant: async (id) => {
+      state = { ...state, grants: state.grants.filter((g) => g.id !== id) }
       return done()
     },
     getAudit: async (limit = 200) => audit.slice(0, limit),
