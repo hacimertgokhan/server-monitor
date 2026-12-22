@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, FolderOpen, Loader2, XCircle } from 'lucide-react'
+import { normalizeTags } from '@shared/tags'
 import type { Api, ServerInfo, ServerInput, TestResult } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -23,11 +24,15 @@ interface Props {
   open: boolean
   onOpenChange: (o: boolean) => void
   api?: Api
+  tags: string[]
   editing?: ServerInfo | null
 }
 
-export function ServerDialog({ open, onOpenChange, api, editing }: Props) {
+export function ServerDialog({ open, onOpenChange, api, editing, tags }: Props) {
   const t = useT()
+  const [tagText, setTagText] = useState('')
+  const parsed = normalizeTags(tagText.split(','))
+  const suggestions = tags.filter((tag) => !parsed.some((item) => item.toLowerCase() === tag.toLowerCase()))
   const [form, setForm] = useState<ServerInput>(EMPTY)
   const [test, setTest] = useState<TestResult | null>(null)
   const [busy, setBusy] = useState<'test' | 'save' | null>(null)
@@ -37,6 +42,7 @@ export function ServerDialog({ open, onOpenChange, api, editing }: Props) {
     if (!open) return
     setTest(null)
     setErr(null)
+    setTagText(editing?.tags?.join(', ') ?? '')
     setForm(editing ? { ...EMPTY, ...editing, password: '', passphrase: '' } : EMPTY)
   }, [open, editing])
 
@@ -58,7 +64,7 @@ export function ServerDialog({ open, onOpenChange, api, editing }: Props) {
     if (!api) return
     setBusy('save')
     try {
-      await api.saveServer(form)
+      await api.saveServer({ ...form, tags: parsed })
       onOpenChange(false)
     } catch (e) {
       setErr(e instanceof Error ? t(e.message) : String(e))
@@ -87,6 +93,29 @@ export function ServerDialog({ open, onOpenChange, api, editing }: Props) {
           <div className="col-span-3 grid gap-1.5">
             <Label>{t('Display name')}</Label>
             <Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="web-prod-01" />
+          </div>
+          <div className="col-span-3 grid gap-1.5">
+            <Label htmlFor="server-tags">{t('Tags')}</Label>
+            <Input
+              id="server-tags"
+              value={tagText}
+              onChange={(e) => setTagText(e.target.value)}
+              placeholder={t('Separate tags with commas')}
+            />
+            {suggestions.length > 0 && (
+              <div className="flex max-h-16 flex-wrap gap-1 overflow-y-auto">
+                {suggestions.map((tag) => (
+                  <button
+                    type="button"
+                    key={tag}
+                    className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                    onClick={() => setTagText([...parsed, tag].join(', '))}
+                  >
+                    + {tag}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="col-span-2 grid gap-1.5">
             <Label>{t('Host / IP')}</Label>

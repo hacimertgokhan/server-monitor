@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Api, AppMode, ServerInfo, ServerStatus, Settings } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { DEMO_SERVERS, demoStatus } from './demo'
@@ -120,20 +120,6 @@ export function useMonitor() {
     })
   }, [])
 
-  const summary = useMemo(() => {
-    const list = servers.map((s) => statuses[s.id]).filter(Boolean)
-    const online = list.filter((s) => s.state === 'online')
-    return {
-      total: servers.length,
-      online: online.length,
-      offline: list.filter((s) => s.state === 'offline').length,
-      avgCpu: online.length ? online.reduce((a, s) => a + s.cpu, 0) / online.length : 0,
-      avgMem: online.length ? online.reduce((a, s) => a + s.memPct, 0) / online.length : 0,
-      rx: online.reduce((a, s) => a + s.netRx, 0),
-      tx: online.reduce((a, s) => a + s.netTx, 0)
-    }
-  }, [servers, statuses])
-
   return {
     api,
     ready,
@@ -142,11 +128,24 @@ export function useMonitor() {
     servers,
     statuses,
     settings,
-    summary,
     isDemo: useDemo,
     demoOn,
     toggleDemo,
     setMode,
     updateSettings
+  }
+}
+
+export function summarize(servers: ServerInfo[], statuses: Record<string, ServerStatus>) {
+  const list = servers.map((s) => statuses[s.id]).filter(Boolean)
+  const online = list.filter((s) => s.state === 'online')
+  return {
+    total: servers.length,
+    online: online.length,
+    offline: list.filter((s) => s.state === 'offline').length,
+    avgCpu: online.length ? online.reduce((a, s) => a + s.cpu, 0) / online.length : 0,
+    avgMem: online.length ? online.reduce((a, s) => a + s.memPct, 0) / online.length : 0,
+    rx: online.reduce((a, s) => a + s.netRx, 0),
+    tx: online.reduce((a, s) => a + s.netTx, 0)
   }
 }

@@ -20,6 +20,7 @@ const groupId = (server: string, g: GroupKey): string => `${server}::${g}`
 const leafId = (server: string, g: GroupKey, leaf: string): string => `${server}::${g}::${leaf}`
 
 export interface FlowViewProps {
+  theme: 'light' | 'dark'
   servers: ServerInfo[]
   statuses: Record<string, ServerStatus>
   hub: HubData
@@ -321,7 +322,7 @@ function Flow(props: FlowViewProps) {
       zoomOnPinch={interactive}
       preventScrolling={interactive}
       proOptions={{ hideAttribution: true }}
-      colorMode="dark"
+      colorMode={props.theme}
       onNodeClick={(_, n) => n.type === 'server' && interactive && onSelect?.(n.id)}
       onNodeDrag={(_, node) => {
         if (node.type !== 'server') return
@@ -344,7 +345,7 @@ function Flow(props: FlowViewProps) {
         )
       }}
     >
-      <Background variant={BackgroundVariant.Dots} gap={30} size={1.2} color="#272727" />
+      <Background variant={BackgroundVariant.Dots} gap={30} size={1.2} color="var(--border)" />
       <AutoFit
         trigger={`${servers.length}:${resetKey}:${fitKey}:${autoEntered}${interactive ? '' : scaleSig}${layout === 'free' && interactive ? '' : expandedSig}`}
         followSize={!interactive}

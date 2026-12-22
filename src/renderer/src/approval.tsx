@@ -7,7 +7,9 @@ import { ApprovalView } from '@/components/blocks/approval-view'
 import { demoApproval } from '@/lib/demo-approval'
 import { I18nProvider } from '@/lib/i18n'
 
-const lang = new URLSearchParams(location.search).get('lang') === 'tr' ? 'tr' : 'en'
+const params = new URLSearchParams(location.search)
+document.documentElement.dataset.theme = params.get('theme') === 'light' ? 'light' : 'dark'
+const lang = params.get('lang') === 'tr' ? 'tr' : 'en'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

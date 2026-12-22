@@ -152,6 +152,15 @@ export function ServerDetail({ info, status: s, onClose, onEdit, onDelete, onOpe
                   )}
                 </div>
               </div>
+              {!!info.tags?.length && (
+                <div className="flex flex-wrap gap-1">
+                  {info.tags.map((tag) => (
+                    <span key={tag} className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs text-muted-foreground">
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
             </DialogHeader>
 
             {!s || s.state !== 'online' ? (

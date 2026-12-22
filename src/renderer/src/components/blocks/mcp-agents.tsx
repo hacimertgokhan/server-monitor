@@ -128,7 +128,7 @@ function AgentEditor({
                     type="checkbox"
                     checked={picked.includes(s.id)}
                     onChange={() => toggleServer(s.id)}
-                    className="size-4 accent-[#c9c7c7]"
+                    className="size-4 accent-primary"
                   />
                   <span className="truncate">{s.name}</span>
                   <span className="truncate font-mono text-xs text-subtle">{s.host}</span>

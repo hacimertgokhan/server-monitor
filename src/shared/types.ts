@@ -15,6 +15,7 @@ export type ConnState = 'connecting' | 'online' | 'offline'
 /** What the user types in the "add server" form. Secrets never leave the main process again. */
 export interface ServerInput {
   id?: string
+  tags?: string[]
   name: string
   host: string
   port: number
@@ -28,6 +29,7 @@ export interface ServerInput {
 /** Non-secret view of a server, safe to send to the renderer. */
 export interface ServerInfo {
   id: string
+  tags?: string[]
   name: string
   host: string
   port: number
@@ -118,6 +120,7 @@ export interface Settings {
   cardScale: number
   /** Per-card size multiplier on top of `cardScale`, keyed by server id. */
   cardScales: Record<string, number>
+  theme: 'dark' | 'light'
   language: Language
   /** Expanded sub-trees per server id. */
   expanded: Record<string, ExpandedGroups>
@@ -250,6 +253,7 @@ export const DEFAULT_SETTINGS: Settings = {
   layout: 'radial',
   cardScale: 1,
   cardScales: {},
+  theme: 'dark',
   language: 'auto',
   expanded: {},
   notifications: true,

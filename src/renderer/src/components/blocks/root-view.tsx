@@ -143,7 +143,7 @@ export function RootView({ servers, statuses, remote, terminal, onTerminalSettin
   }
 
   const q = query.trim().toLowerCase()
-  const list = servers.filter((s) => !q || `${s.name} ${s.host} ${s.username}`.toLowerCase().includes(q))
+  const list = servers.filter((s) => !q || `${s.name} ${s.host} ${s.username} ${s.tags?.join(' ') ?? ''}`.toLowerCase().includes(q))
   const active = tabs.find((x) => x.id === activeId) ?? null
 
   const label = (tab: Tab): string => {

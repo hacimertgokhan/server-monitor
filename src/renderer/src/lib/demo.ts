@@ -2,10 +2,10 @@ import type { ServerInfo, ServerStatus } from '@shared/types'
 
 /** Synthetic servers so the UI can be previewed (and tweaked) without any SSH connection. */
 export const DEMO_SERVERS: ServerInfo[] = [
-  { id: 'demo-web', name: 'web-prod-01', host: '203.0.113.10', port: 22, username: 'deploy', authType: 'key' },
-  { id: 'demo-db', name: 'db-master', host: '203.0.113.21', port: 22, username: 'root', authType: 'key' },
-  { id: 'demo-api', name: 'api-eu', host: '198.51.100.7', port: 22, username: 'ubuntu', authType: 'key' },
-  { id: 'demo-worker', name: 'worker-01', host: '198.51.100.42', port: 22, username: 'deploy', authType: 'password' },
+  { id: 'demo-web', tags: ['Production', 'EU'], name: 'web-prod-01', host: '203.0.113.10', port: 22, username: 'deploy', authType: 'key' },
+  { id: 'demo-db', tags: ['Production'], name: 'db-master', host: '203.0.113.21', port: 22, username: 'root', authType: 'key' },
+  { id: 'demo-api', tags: ['EU'], name: 'api-eu', host: '198.51.100.7', port: 22, username: 'ubuntu', authType: 'key' },
+  { id: 'demo-worker', tags: ['Workers'], name: 'worker-01', host: '198.51.100.42', port: 22, username: 'deploy', authType: 'password' },
   { id: 'demo-nas', name: 'backup-nas', host: '192.0.2.50', port: 2222, username: 'admin', authType: 'password' }
 ]
 

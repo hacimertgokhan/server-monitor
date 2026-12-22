@@ -26,6 +26,8 @@
 - **Üç mod:** pencere, mini widget ve masaüstü simgeleriyle sistem duvar kağıdı _arasında_ çalışan **canlı duvar kağıdı**.
 - **Serbest veya otomatik yerleşim:** dairesel, ızgara veya serbest; genel kart boyutu ve kart başına boyutlandırma. Her şey hatırlanır.
 - **Tepsi / menü çubuğu uygulaması:** pencereyi kapatınca izleme arka planda sürer. Duvar kağıdı modundan `Ctrl+Alt+M` (macOS'ta `⌘⌥M`) ile dönersiniz.
+- **Açık ve koyu tema** arasından Ayarlar’da seçim yapabilirsiniz. SSH terminalinin renk teması bağımsızdır.
+- **Sunucu grupları**. Sunucu eklerken veya düzenlerken etiketleri virgülle ayırın. Kartları, toplamları ve sorunları filtrelemek için arama kutusunun yanından bir etiket veya Etiketsiz seçeneğini seçin.
 - **Türkçe ve İngilizce** arayüz (otomatik, Ayarlar'dan değiştirilebilir).
 
 **Ajanlar (MCP)**

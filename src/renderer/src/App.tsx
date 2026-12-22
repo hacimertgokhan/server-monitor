@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Plus, RefreshCw, SearchX, Sparkles } from 'lucide-react'
+import { matchesTag, tagOptions } from '@shared/tags'
 import { bySeverity, detectIssues } from '@shared/issues'
 import type { TerminalSettings } from '@shared/remote'
 import type { ExpandMode, GroupKey, LayoutMode, LogKind, ServerInfo } from '@shared/types'
@@ -24,13 +25,13 @@ import { useMcp } from '@/lib/mcp-client'
 import { remoteFor } from '@/lib/remote'
 import type { Point } from '@/lib/layout'
 import { GROUP_KEYS } from '@/lib/tree'
-import { hasBackend, platform, useMonitor } from '@/lib/use-monitor'
+import { hasBackend, platform, summarize, useMonitor } from '@/lib/use-monitor'
 
 type Monitor = ReturnType<typeof useMonitor>
 
 function Shell({ m }: { m: Monitor }) {
   const t = useT()
-  const { settings, servers, statuses, summary, api } = m
+  const { settings, servers, statuses, api } = m
   const mode = settings.mode
 
   const [selected, setSelected] = useState<string | null>(null)
@@ -49,31 +50,30 @@ function Shell({ m }: { m: Monitor }) {
   const [fitKey, setFitKey] = useState(0)
   const searchRef = useRef<HTMLInputElement>(null)
 
-  const hub = useMemo(
-    () => ({
-      total: summary.total,
-      online: summary.online,
-      avgCpu: summary.avgCpu,
-      avgMem: summary.avgMem,
-      rx: summary.rx,
-      tx: summary.tx
-    }),
-    [summary]
-  )
-
-  // ---- problems, search and the "problems only" filter
+  const [selectedTag, setSelectedTag] = useState<string | null>(null)
+  const tags = useMemo(() => tagOptions(servers), [servers])
+  const dashboard = mode === 'window' && view === 'flow'
+  const tag = dashboard && tags.length ? selectedTag : null
+  // Removing the last member of a group must not leave an invisible filter active.
+  if (selectedTag !== null && (!tags.length || (selectedTag && !tags.some((t) => t.toLowerCase() === selectedTag)))) {
+    setSelectedTag(null)
+  }
+  const group = useMemo(() => (tag === null ? servers : servers.filter((s) => matchesTag(s, tag))), [servers, tag])
+  const summary = useMemo(() => summarize(group, statuses), [group, statuses])
   const issues = useMemo(
-    () => servers.flatMap((s) => detectIssues(statuses[s.id], settings.thresholds)).sort(bySeverity),
-    [servers, statuses, settings.thresholds]
+    () => group.flatMap((s) => detectIssues(statuses[s.id], settings.thresholds)).sort(bySeverity),
+    [group, statuses, settings.thresholds]
   )
   const problemServers = useMemo(() => new Set(issues.map((i) => i.serverId)), [issues])
-  const q = query.trim().toLowerCase()
+  const q = dashboard ? query.trim().toLowerCase() : ''
   const visible = useMemo(
     () =>
-      servers.filter(
-        (s) => (!settings.problemsOnly || problemServers.has(s.id)) && (!q || `${s.name} ${s.host}`.toLowerCase().includes(q))
+      group.filter(
+        (s) =>
+          (!settings.problemsOnly || problemServers.has(s.id)) &&
+          (!q || `${s.name} ${s.host} ${s.tags?.join(' ') ?? ''}`.toLowerCase().includes(q))
       ),
-    [servers, settings.problemsOnly, problemServers, q]
+    [group, settings.problemsOnly, problemServers, q]
   )
 
   const { updateSettings } = m
@@ -96,7 +96,10 @@ function Shell({ m }: { m: Monitor }) {
   )
   const onLayout = useCallback((layout: LayoutMode) => updateSettings({ layout }), [updateSettings])
   const onCardScale = useCallback((cardScale: number) => updateSettings({ cardScale }), [updateSettings])
-  const onFreePlacement = useCallback((positions: Record<string, Point>) => updateSettings({ layout: 'free', positions }), [updateSettings])
+  const onFreePlacement = useCallback(
+    (positions: Record<string, Point>) => updateSettings({ layout: 'free', positions: { ...settings.positions, ...positions } }),
+    [updateSettings, settings.positions]
+  )
   const onOneCardScale = useCallback(
     (id: string, v: number) => updateSettings({ cardScales: { ...settings.cardScales, [id]: clampScale(v) } }),
     [updateSettings, settings.cardScales]
@@ -149,9 +152,10 @@ function Shell({ m }: { m: Monitor }) {
   }, [])
 
   const flow = {
+    theme: settings.theme,
     servers: visible,
     statuses,
-    hub,
+    hub: summary,
     layout: settings.layout,
     cardScale: settings.cardScale,
     cardScales: settings.cardScales,
@@ -168,8 +172,8 @@ function Shell({ m }: { m: Monitor }) {
 
   if (mode === 'wallpaper') {
     return (
-      <div className="relative h-full w-full bg-black">
-        <FlowView {...flow} servers={settings.problemsOnly ? visible : servers} interactive={false} />
+      <div className="relative h-full w-full bg-background">
+        <FlowView {...flow} interactive={false} />
         {!hasBackend && (
           <button
             className="absolute bottom-3 right-3 rounded bg-secondary px-2 py-1 text-xs text-foreground"
@@ -280,6 +284,9 @@ function Shell({ m }: { m: Monitor }) {
           {servers.length > 0 && (
             <FloatingBar
               ref={searchRef}
+              tags={tags}
+              tag={tag}
+              onTag={setSelectedTag}
               query={query}
               onQuery={setQuery}
               problemsOnly={settings.problemsOnly}
@@ -352,7 +359,7 @@ function Shell({ m }: { m: Monitor }) {
       />
       {logs}
       <McpDialog open={mcpOpen} onOpenChange={setMcpOpen} state={mcpState} mcp={mcp} servers={servers} />
-      <ServerDialog open={addOpen} onOpenChange={setAddOpen} api={api} editing={editing} />
+      <ServerDialog open={addOpen} onOpenChange={setAddOpen} api={api} editing={editing} tags={tags} />
       <SettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
@@ -370,6 +377,9 @@ function Shell({ m }: { m: Monitor }) {
 
 export default function App() {
   const m = useMonitor()
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = m.settings.theme
+  }, [m.settings.theme])
   return (
     <I18nProvider pref={m.settings.language}>
       <Shell m={m} />

@@ -1,6 +1,7 @@
 import { app, safeStorage } from 'electron'
 import { randomUUID } from 'crypto'
 import { SafeJson } from './safe-json'
+import { normalizeTags } from '@shared/tags'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import type { Availability, ServerInfo, ServerInput, Settings } from '@shared/types'
 
@@ -63,7 +64,7 @@ const toInfo = ({ secret: _s, hostKey: _h, ...info }: StoredServer): ServerInfo 
 let servers: StoredServer[] = []
 
 export function loadServers(): void {
-  servers = readJson<StoredServer[]>('servers.json', [])
+  servers = readJson<StoredServer[]>('servers.json', []).map((s) => ({ ...s, tags: normalizeTags(s.tags) }))
 }
 
 export const listServers = (): ServerInfo[] => servers.map(toInfo)
@@ -89,6 +90,7 @@ export function upsertServer(input: ServerInput): ServerInfo {
   const rec: StoredServer = {
     id: existing?.id ?? randomUUID(),
     name: input.name.trim() || input.host,
+    tags: normalizeTags(input.tags ?? existing?.tags),
     host: input.host.trim(),
     port: input.port || 22,
     username: input.username.trim(),

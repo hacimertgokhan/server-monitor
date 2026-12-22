@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'path'
 import type { ApprovalChoice } from '@shared/mcp'
+import { getSettings } from './store'
 import { appIcon } from './icon'
 import type { Approvals } from './approvals'
 
@@ -90,9 +91,9 @@ export class ApprovalWindow {
     // do not take the keyboard from what the user is typing right now
     w.once('ready-to-show', () => w.showInactive())
 
-    const query = { lang: this.lang() }
+    const query = { lang: this.lang(), theme: getSettings().theme }
     const dev = process.env['ELECTRON_RENDERER_URL']
-    if (dev) void w.loadURL(`${dev}/approval.html?lang=${query.lang}`)
+    if (dev) void w.loadURL(`${dev}/approval.html?${new URLSearchParams(query)}`)
     else void w.loadFile(join(__dirname, '../renderer/approval.html'), { query })
   }
 }

@@ -28,15 +28,14 @@ export function formatDuration(ms: number): string {
   return formatUptime(Math.floor(ms / 1000))
 }
 
-/** Soft status accents as hex (framer-motion can only interpolate literal colours, not CSS variables). */
 export const COLORS = {
-  ok: '#8fbf9f',
-  caution: '#d9c47a',
-  warn: '#e0a070',
-  bad: '#d98282',
-  info: '#7fa8d1',
-  dim: '#5c5959',
-  track: '#272727'
+  ok: 'var(--ok)',
+  caution: 'var(--caution)',
+  warn: 'var(--warn)',
+  bad: 'var(--bad)',
+  info: 'var(--info)',
+  dim: 'var(--dim)',
+  track: 'var(--secondary)'
 } as const
 
 /** Soft traffic-light colour for a 0-100 utilisation value. */

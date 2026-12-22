@@ -183,7 +183,7 @@ export function PermissionsDialog({
                   aria-label={`${t(w)} ${b}`}
                   checked={!!(value & ((1 << (2 - bi)) << ((2 - wi) * 3)))}
                   onChange={() => toggle(wi, bi)}
-                  className="no-drag mx-auto size-4 cursor-pointer accent-[#c9c7c7]"
+                  className="no-drag mx-auto size-4 cursor-pointer accent-primary"
                 />
               ))}
             </div>

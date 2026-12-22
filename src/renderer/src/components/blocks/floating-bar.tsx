@@ -5,6 +5,9 @@ import { useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 interface Props {
+  tags: string[]
+  tag: string | null
+  onTag: (value: string | null) => void
   query: string
   onQuery: (q: string) => void
   problemsOnly: boolean
@@ -16,7 +19,7 @@ interface Props {
 
 /** Search, "problems only" filter and the problems button, floating over the top-left of the canvas. */
 export const FloatingBar = forwardRef<HTMLInputElement, Props>(function FloatingBar(
-  { query, onQuery, problemsOnly, onProblemsOnly, issueCount, hasBad, onOpenIssues },
+  { tags, tag, onTag, query, onQuery, problemsOnly, onProblemsOnly, issueCount, hasBad, onOpenIssues },
   searchRef
 ) {
   const t = useT()
@@ -45,6 +48,22 @@ export const FloatingBar = forwardRef<HTMLInputElement, Props>(function Floating
         )}
       </div>
 
+      {tags.length > 0 && (
+        <select
+          aria-label={t('Filter by tag')}
+          className="pointer-events-auto no-drag h-9 max-w-48 rounded-md border bg-background/90 px-2 text-sm text-foreground backdrop-blur focus-visible:ring-2 focus-visible:ring-ring"
+          value={tag === null ? '' : '#' + tag}
+          onChange={(e) => onTag(e.target.value ? e.target.value.slice(1) : null)}
+        >
+          <option value="">{t('All servers')}</option>
+          {tags.map((label) => (
+            <option key={label} value={'#' + label.toLowerCase()}>
+              #{label}
+            </option>
+          ))}
+          <option value="#">{t('Untagged')}</option>
+        </select>
+      )}
       <button
         type="button"
         aria-pressed={problemsOnly}

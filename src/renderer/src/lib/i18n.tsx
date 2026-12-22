@@ -127,6 +127,13 @@ const tr: Record<string, string> = {
   'Mini mode always on top': 'Mini mod her zaman üstte',
   'Demo data': 'Demo verisi',
   'Shows fake servers for previewing when none are configured': 'Sunucu eklenmemişken önizleme için sahte sunucular gösterir',
+  Theme: 'Tema',
+  Light: 'Açık',
+  Dark: 'Koyu',
+  Tags: 'Etiketler',
+  'Separate tags with commas': 'Etiketleri virgülle ayırın',
+  'Filter by tag': 'Etikete göre filtrele',
+  Untagged: 'Etiketsiz',
   Language: 'Dil',
   Auto: 'Otomatik',
   'Wallpaper mode is not clickable. Press {key} or use the tray icon to return to the window.':

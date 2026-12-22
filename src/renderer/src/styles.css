@@ -37,6 +37,8 @@
 }
 
 :root {
+  color-scheme: dark;
+  --node-shadow: rgba(0, 0, 0, 0.9);
   --background: #000000;
   --foreground: #c9c7c7;
   --card: #0b0b0b;
@@ -57,6 +59,31 @@
   --warn: #e0a070;
   --caution: #d9c47a;
   --info: #7fa8d1;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --background: #f5f6f7;
+  --foreground: #202124;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #242528;
+  --primary-foreground: #ffffff;
+  --secondary: #e1e4e8;
+  --muted: #f0f2f4;
+  --muted-foreground: #50555d;
+  --accent: #e6e9ed;
+  --border: #cbd0d6;
+  --input: #a2a9b1;
+  --ring: #495565;
+  --dim: #68717d;
+  --subtle: #575e68;
+  --ok: #146644;
+  --bad: #aa2836;
+  --warn: #924409;
+  --caution: #755600;
+  --info: #245e98;
+  --node-shadow: rgba(24, 31, 42, 0.18);
 }
 
 * {
@@ -96,7 +123,7 @@ body,
   background: var(--dim);
 }
 
-/* React Flow — dark, minimal */
+/* React Flow */
 .react-flow {
   --xy-background-color: transparent;
   --xy-edge-stroke-default: var(--dim);

@@ -39,7 +39,7 @@ export function StateDot({ status, className }: { status?: ServerStatus; classNa
   return (
     <span
       className={cn('inline-block size-2 rounded-full', status?.state !== 'offline' && 'dot-live', className)}
-      style={{ background: color, boxShadow: `0 0 8px ${color}88` }}
+      style={{ background: color, boxShadow: `0 0 8px color-mix(in srgb, ${color} 53%, transparent)` }}
     />
   )
 }
@@ -142,7 +142,7 @@ function ServerNodeImpl({ data }: NodeProps<ServerFlowNode>) {
       // CSS zoom makes the layout box grow with the card, so React Flow re-measures it and edges stay attached.
       style={{ zoom: scale }}
       className={cn(
-        'group relative w-[300px] rounded-xl border bg-card p-4 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.9)] transition-colors hover:border-dim',
+        'group relative w-[300px] rounded-xl border bg-card p-4 shadow-[0_8px_40px_-12px_var(--node-shadow)] transition-colors hover:border-dim',
         s?.state === 'offline' ? 'border-bad/40' : 'border-border'
       )}
     >

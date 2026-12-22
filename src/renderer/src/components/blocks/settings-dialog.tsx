@@ -162,6 +162,16 @@ export function SettingsDialog({ open, onOpenChange, settings, onChange, demoOn,
           </DialogDescription>
         </DialogHeader>
         <div>
+          <Row title={t('Theme')}>
+            <Pills<Settings['theme']>
+              value={settings.theme}
+              onChange={(theme) => onChange({ theme })}
+              items={[
+                { id: 'dark', label: t('Dark') },
+                { id: 'light', label: t('Light') }
+              ]}
+            />
+          </Row>
           <Row title={t('Language')}>
             <Pills<Language>
               value={settings.language}

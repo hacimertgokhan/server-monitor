@@ -45,12 +45,15 @@ function TreeGroupNodeImpl({ data }: NodeProps<TreeGroupFlowNode>) {
         }}
         title={interactive ? t('Hide from flowchart') : undefined}
         className={cn(
-          'nodrag nopan flex h-[54px] w-[184px] items-center gap-2.5 rounded-xl border bg-card px-3 text-left shadow-[0_6px_24px_-10px_rgba(0,0,0,0.9)] transition-colors',
+          'nodrag nopan flex h-[54px] w-[184px] items-center gap-2.5 rounded-xl border bg-card px-3 text-left shadow-[0_6px_24px_-10px_var(--node-shadow)] transition-colors',
           interactive ? 'cursor-pointer hover:border-dim' : 'cursor-default'
         )}
-        style={{ borderColor: `${color}66` }}
+        style={{ borderColor: `color-mix(in srgb, ${color} 40%, transparent)` }}
       >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg" style={{ background: `${color}22`, color }}>
+        <span
+          className="flex size-7 shrink-0 items-center justify-center rounded-lg"
+          style={{ background: `color-mix(in srgb, ${color} 13%, transparent)`, color }}
+        >
           <Icon className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -131,7 +134,10 @@ function TreeLeafNodeImpl({ data }: NodeProps<TreeLeafFlowNode>) {
           loggable && 'cursor-pointer hover:border-dim'
         )}
       >
-        <span className="size-2 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}88` }} />
+        <span
+          className="size-2 shrink-0 rounded-full"
+          style={{ background: color, boxShadow: `0 0 8px color-mix(in srgb, ${color} 53%, transparent)` }}
+        />
         <span className="min-w-0 flex-1">
           <span
             className={cn(
@@ -154,7 +160,7 @@ function TreeLeafNodeImpl({ data }: NodeProps<TreeLeafFlowNode>) {
         {leaf.kind === 'port' && (
           <span
             className="shrink-0 rounded px-1.5 py-0.5 text-[10.5px] uppercase tracking-wider"
-            style={{ background: `${color}22`, color }}
+            style={{ background: `color-mix(in srgb, ${color} 13%, transparent)`, color }}
           >
             {leaf.tone === 'warn' ? t('public') : t('local')}
           </span>

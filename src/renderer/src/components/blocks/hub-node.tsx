@@ -43,7 +43,7 @@ function HubNodeImpl({ data }: NodeProps<HubFlowNode>) {
       ))}
       <div
         className="relative flex size-full flex-col items-center justify-center rounded-full border bg-card text-center shadow-[0_0_80px_-20px_rgba(201,199,199,0.25)]"
-        style={{ borderColor: `${tone}66` }}
+        style={{ borderColor: `color-mix(in srgb, ${tone} 40%, transparent)` }}
       >
         <div className="flex items-center gap-1.5 text-[11.5px] font-medium uppercase tracking-[0.28em] text-muted-foreground">
           <User className="size-3" /> {t('Me')}

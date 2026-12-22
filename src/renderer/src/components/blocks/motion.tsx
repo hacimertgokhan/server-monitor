@@ -43,8 +43,9 @@ export function RingGauge({ value, label, sub, size = 66, stroke = 6, dim, class
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={c}
-            initial={{ strokeDashoffset: c, stroke: levelColor(v) }}
-            animate={{ strokeDashoffset: c * (1 - v / 100), stroke: levelColor(v) }}
+            stroke={levelColor(v)}
+            initial={{ strokeDashoffset: c }}
+            animate={{ strokeDashoffset: c * (1 - v / 100) }}
             transition={{ duration: 1.3, ease: EASE }}
           />
         </svg>
@@ -124,7 +125,8 @@ export function Bar({ value, className }: { value: number; className?: string })
       <motion.div
         className="h-full rounded-full"
         initial={false}
-        animate={{ width: `${v}%`, backgroundColor: levelColor(v) }}
+        style={{ backgroundColor: levelColor(v) }}
+        animate={{ width: `${v}%` }}
         transition={{ duration: 1.2, ease: EASE }}
       />
     </div>

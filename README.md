@@ -30,6 +30,8 @@
 - **Three modes**: window, mini widget, and **live wallpaper** between your desktop icons and the system wallpaper.
 - **Free or automatic layout**: radial, grid or free placement; global card size and per-card resize. Everything is remembered.
 - **Tray / menu-bar app**: closing the window keeps monitoring in the background. `Ctrl+Alt+M` (`⌘⌥M` on macOS) always brings you back from wallpaper mode.
+- **Light and dark themes** in Settings. The SSH terminal keeps its own color theme.
+- **Server groups**. Add comma-separated tags when creating or editing a server. Pick a tag or Untagged beside dashboard search to filter cards, totals and problems.
 - **English and Turkish** UI (automatic, switchable in Settings).
 
 **Root mode: terminal and files**
