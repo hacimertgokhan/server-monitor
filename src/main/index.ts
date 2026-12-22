@@ -49,6 +49,13 @@ const APP_ID = 'io.github.hacimertgokhan.servermonitor'
 // OS-level sandbox there. The renderer still runs with contextIsolation and only ever loads our own bundled files.
 if (isLinux && process.env['APPIMAGE']) app.commandLine.appendSwitch('no-sandbox')
 
+// Chromium only picks a keyring on desktops it recognises (GNOME, KDE, XFCE...); on others such as Hyprland or Sway it
+// silently uses basic_text and saving secrets fails. Ask for libsecret there; it still falls back if none is running.
+const desktop = (process.env['XDG_CURRENT_DESKTOP'] ?? '').toLowerCase()
+if (isLinux && !app.commandLine.hasSwitch('password-store') && !desktop.includes('kde')) {
+  app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 }
